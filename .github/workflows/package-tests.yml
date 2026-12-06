@@ -24,3 +24,26 @@ jobs:
         with:
           nix_path: nixpkgs=channel:nixos-26.05
       - run: nix-build -E 'with import <nixpkgs> {}; callPackage ./packaging/nix/default.nix {}'
+  arch:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Build with makepkg and install with pacman
+        run: |
+          docker run --rm -i -v "$PWD/packaging/aur/blyx-bin:/recipe:ro" \
+            archlinux:base-devel@sha256:25f10772416c8021a1a6bbdc2598c76b71645cc405335b52c02d13bdf37059a3 \
+            bash -eu -o pipefail <<'ARCH'
+          useradd --create-home builder
+          install -d -o builder -g builder /home/builder/package
+          install -o builder -g builder -m 644 /recipe/PKGBUILD /home/builder/package/
+          cd /home/builder/package
+          runuser -u builder -- makepkg --printsrcinfo > /tmp/generated.SRCINFO
+          diff -u /recipe/.SRCINFO /tmp/generated.SRCINFO
+          runuser -u builder -- makepkg --cleanbuild --noconfirm
+          archive=$(runuser -u builder -- makepkg --packagelist)
+          pacman --upgrade --noconfirm "$archive"
+          test "$(blyx --version)" = 'blyx 0.6.0'
+          printf 'fn main() { println!(6 * 7); }' > /tmp/smoke.blyx
+          test "$(blyx run /tmp/smoke.blyx)" = '42'
+          ARCH
