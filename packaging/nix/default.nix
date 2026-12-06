@@ -4,18 +4,26 @@ let
   targets = {
     x86_64-linux = {
       triple = "x86_64-unknown-linux-gnu";
-      hash = "sha256-3nlzdVaFj/QQ4ITAMjXYbVKCd0KlOL7lAnDOQ88jQ2A=";
+      hash = "sha256-oWBoUf/z/IPqw9bF0b9pYVG5LCCiV3lbE32XqhEjYpY=";
+    };
+    aarch64-linux = {
+      triple = "aarch64-unknown-linux-gnu";
+      hash = "sha256-yBepnEhiRyu8Zh9kVTg2Wnx8ysRbhU2rkFUpV0/Xgl4=";
     };
     aarch64-darwin = {
       triple = "aarch64-apple-darwin";
-      hash = "sha256-gmmYSCNrRVw88mBZGX2VmvTZwoJ+EKCtqpNst8Ny2D0=";
+      hash = "sha256-w8cIDo7L2JvcOEch/SNT54APVD39MJ41DO2bNfFbcvk=";
+    };
+    x86_64-darwin = {
+      triple = "x86_64-apple-darwin";
+      hash = "sha256-opTcIrq+Pghx3g1wrQg9u7l93J80Ii/lzlVWWPY54W8=";
     };
   };
   target = targets.${stdenv.hostPlatform.system};
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "blyx-bin";
-  version = "0.5.0";
+  version = "0.6.0";
   src = fetchurl {
     url = "https://github.com/Rahulchaube1/blyxxxx/releases/download/v${finalAttrs.version}/blyx-v${finalAttrs.version}-${target.triple}.tar.gz";
     inherit (target) hash;
@@ -28,7 +36,14 @@ stdenv.mkDerivation (finalAttrs: {
   buildInputs = lib.optionals stdenv.hostPlatform.isLinux [ stdenv.cc.cc.lib ];
   installPhase = ''
     runHook preInstall
-    install -Dm755 blyxc "$out/bin/blyxc"
+    for executable in blyx blyxc blyxup; do
+      install -Dm755 "$executable" "$out/bin/$executable"
+    done
+    for library in libblyxc.*; do
+      install -Dm755 "$library" "$out/lib/$library"
+    done
+    install -Dm644 include/blyx.h "$out/include/blyx.h"
+    install -Dm644 blyx.py "$out/share/blyx/blyx.py"
     if [ -f blyxc-selfhost ]; then
       install -Dm755 blyxc-selfhost "$out/bin/blyxc-selfhost"
       install -Dm644 share/blyx/compiler.blyx "$out/share/blyx/compiler.blyx"
@@ -48,6 +63,6 @@ stdenv.mkDerivation (finalAttrs: {
     homepage = "https://www.blyx-lang.space";
     license = with lib.licenses; [ mit asl20 ];
     platforms = builtins.attrNames targets;
-    mainProgram = "blyxc";
+    mainProgram = "blyx";
   };
 })

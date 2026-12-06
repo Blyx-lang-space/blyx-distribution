@@ -6,8 +6,8 @@ Platform packaging for the [Blyx Programming Language](https://www.blyx-lang.spa
 
 ```sh
 asdf plugin add blyx https://github.com/Blyx-lang-space/blyx-distribution.git
-asdf install blyx 0.5.0
-asdf set blyx 0.5.0
+asdf install blyx 0.6.0
+asdf set blyx 0.6.0
 blyxc --version
 ```
 

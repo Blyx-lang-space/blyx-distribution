@@ -9,8 +9,8 @@ jobs:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - run: |
-          export ASDF_INSTALL_TYPE=version ASDF_INSTALL_VERSION=0.5.0 ASDF_INSTALL_PATH="$RUNNER_TEMP/blyx"
-          bin/list-all | tr ' ' '\n' | grep -Fx '0.5.0'
+          export ASDF_INSTALL_TYPE=version ASDF_INSTALL_VERSION=0.6.0 ASDF_INSTALL_PATH="$RUNNER_TEMP/blyx"
+          bin/list-all | tr ' ' '\n' | grep -Fx '0.6.0'
           bin/install
           "$ASDF_INSTALL_PATH/blyxc" --version
           printf 'fn main() { println!(6 * 7); }' > "$RUNNER_TEMP/smoke.blyx"
