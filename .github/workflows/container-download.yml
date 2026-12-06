@@ -1,0 +1,58 @@
+name: Release a portable Blyx container
+on:
+  workflow_dispatch:
+    inputs:
+      source_tag:
+        description: Released compiler version including v
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  archive:
+    permissions:
+      contents: write
+      packages: read
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check package ownership and inspect versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api orgs/Blyx-lang-space/packages/container/blyx --jq '{visibility,created_at,repository:.repository.full_name}'
+          gh api orgs/Blyx-lang-space/packages/container/blyx/versions --jq '.[] | [.created_at,.metadata.container.tags] | @json'
+      - name: Verify and export the Linux images
+        env:
+          IMAGE_VERSION: ${{ inputs.source_tag }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          image="ghcr.io/blyx-lang-space/blyx:${IMAGE_VERSION#v}"
+          mkdir downloads
+          docker buildx imagetools inspect "$image" --raw > downloads/oci-index.json
+          jq -er '.manifests[] | select(.platform.os == "linux") | .platform.architecture' downloads/oci-index.json > "$RUNNER_TEMP/arches"
+          grep -Fxq amd64 "$RUNNER_TEMP/arches"
+          while read -r arch; do
+            [[ "$arch" = amd64 || "$arch" = arm64 ]]
+            pin=$(jq -er --arg a "$arch" '.manifests[] | select(.platform.os=="linux" and .platform.architecture==$a) | .digest' downloads/oci-index.json)
+            docker pull --platform "linux/$arch" "$image@$pin"
+            docker tag "$image@$pin" "blyx-local:${IMAGE_VERSION#v}-$arch"
+            if [[ "$arch" = amd64 ]]; then
+              test "$(docker run --rm "blyx-local:${IMAGE_VERSION#v}-$arch" --version)" = "blyxc ${IMAGE_VERSION#v}"
+            fi
+            docker save "blyx-local:${IMAGE_VERSION#v}-$arch" | gzip -1 > "downloads/blyx-container-$IMAGE_VERSION-$arch.tar.gz"
+          done < "$RUNNER_TEMP/arches"
+          ( cd downloads && sha256sum blyx-container-*.tar.gz oci-index.json > SHA256SUMS )
+      - name: Publish versioned downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_VERSION: ${{ inputs.source_tag }}
+        run: |
+          set -euo pipefail
+          tag="container-$IMAGE_VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "A release already exists for $tag"; exit 1
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Blyx Linux container ${IMAGE_VERSION#v}" --notes "Verify SHA256SUMS, then load your architecture's archive with docker load -i. For x86-64 use docker run --rm blyx-local:${IMAGE_VERSION#v}-amd64 --version. The OCI index records the corresponding registry digests." downloads/*
