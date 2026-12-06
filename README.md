@@ -1,0 +1,22 @@
+# Blyx distribution
+
+Platform packaging for the [Blyx Programming Language](https://www.blyx-lang.space/). Each installer retrieves an official versioned archive from the canonical compiler repository and checks its SHA-256 digest. [Compiler downloads](https://github.com/Rahulchaube1/blyxxxx/releases)
+
+## asdf and mise
+
+```sh
+asdf plugin add blyx https://github.com/Blyx-lang-space/blyx-distribution.git
+asdf install blyx 0.5.0
+asdf set blyx 0.5.0
+blyxc --version
+```
+
+The plugin lists published stable hosted compiler tags. The platform must have a matching Linux or macOS release archive. The mise configuration in `packaging/mise/mise.toml` selects exact archives, with per-platform SHA-256 pins.
+
+## Nix and Arch Linux
+
+With Nixpkgs available, run `nix-build -E 'with import <nixpkgs> {}; callPackage ./packaging/nix/default.nix {}'`, then `./result/bin/blyxc --version`. The Nix derivation runs a Blyx program during its install check. For Arch Linux, inspect `packaging/aur/blyx-bin/PKGBUILD` and use `makepkg -si` in that directory. These instructions install from this repository.
+
+## Containers
+
+The release workflow selects the Linux architectures present in the source release's checksum manifest. Each image builds and runs a small Blyx program and verifies the packaged Nest client. Published versioned images are listed in [GitHub Packages](https://github.com/orgs/Blyx-lang-space/packages). [Canonical releases and SHA-256 manifests](https://github.com/Rahulchaube1/blyxxxx/releases)

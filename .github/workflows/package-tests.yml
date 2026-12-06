@@ -1,0 +1,26 @@
+name: Verify Blyx distribution recipes
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  asdf:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: |
+          export ASDF_INSTALL_TYPE=version ASDF_INSTALL_VERSION=0.5.0 ASDF_INSTALL_PATH="$RUNNER_TEMP/blyx"
+          bin/list-all | tr ' ' '\n' | grep -Fx '0.5.0'
+          bin/install
+          "$ASDF_INSTALL_PATH/blyxc" --version
+          printf 'fn main() { println!(6 * 7); }' > "$RUNNER_TEMP/smoke.blyx"
+          test "$("$ASDF_INSTALL_PATH/blyxc" run "$RUNNER_TEMP/smoke.blyx")" = '42'
+  nix:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: cachix/install-nix-action@v31
+        with:
+          nix_path: nixpkgs=channel:nixos-26.05
+      - run: nix-build -E 'with import <nixpkgs> {}; callPackage ./packaging/nix/default.nix {}'
